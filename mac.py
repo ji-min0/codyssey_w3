@@ -11,6 +11,17 @@ def mac_operation(pattern, kernel):
     return score
 
 
+def flatten(grid):
+    return [value for row in grid for value in row]
+
+
+def mac_operation_flat(pattern_flat, kernel_flat):
+    score = 0.0
+    for i in range(len(pattern_flat)):
+        score += pattern_flat[i] * kernel_flat[i]
+    return score
+
+
 def compare_with_epsilon(score1, score2, epsilon=EPSILON):
     if abs(score1 - score2) < epsilon:
         return 0

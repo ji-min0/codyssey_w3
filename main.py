@@ -8,7 +8,7 @@ from dataset import (
     load_filters,
     load_json_data,
 )
-from mac import EPSILON, judge, mac_operation, measure_avg_time_ms
+from mac import EPSILON, flatten, judge, mac_operation, mac_operation_flat, measure_avg_time_ms
 
 DATA_JSON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
 SIZES = (3, 5, 13, 25)
@@ -62,6 +62,19 @@ def measure_performance_by_size(filters_by_size, patterns, sizes=SIZES, repeat=R
         sample_pattern, sample_filter = pick_sample(size, filters_by_size, patterns)
         avg_ms = measure_avg_time_ms(partial(mac_operation, sample_pattern, sample_filter), repeat)
         rows.append((size, avg_ms, size * size))
+    return rows
+
+
+def measure_performance_comparison(filters_by_size, patterns, sizes=SIZES, repeat=REPEAT):
+    rows = []
+    for size in sizes:
+        sample_pattern, sample_filter = pick_sample(size, filters_by_size, patterns)
+        pattern_flat = flatten(sample_pattern)
+        filter_flat = flatten(sample_filter)
+
+        avg_2d_ms = measure_avg_time_ms(partial(mac_operation, sample_pattern, sample_filter), repeat)
+        avg_1d_ms = measure_avg_time_ms(partial(mac_operation_flat, pattern_flat, filter_flat), repeat)
+        rows.append((size, avg_2d_ms, avg_1d_ms))
     return rows
 
 
@@ -148,6 +161,12 @@ def run_mode2(path=None):
     print("-" * 37)
     for size, avg_ms, op_count in measure_performance_by_size(filters_by_size, patterns):
         print(f"{f'{size}×{size}':<10}{avg_ms:<16.3f}{op_count:<10}")
+
+    print("\n-- 보너스: 최적화 전/후 비교 (2D nested-loop vs 1D flatten) --")
+    print(f"{'크기':<10}{'2D 평균(ms)':<14}{'1D 평균(ms)':<14}")
+    print("-" * 38)
+    for size, avg_2d_ms, avg_1d_ms in measure_performance_comparison(filters_by_size, patterns):
+        print(f"{f'{size}×{size}':<10}{avg_2d_ms:<14.3f}{avg_1d_ms:<14.3f}")
 
     print("\n---------------------------------------")
     print("  [4] 결과 요약")
