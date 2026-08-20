@@ -1,12 +1,16 @@
 import json
 import os
+import sys
 import time
 from functools import partial
 
-# --- 핵심 연산 및 비교 ---
 EPSILON = 1e-9
+DATA_JSON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
+SIZES = (3, 5, 13, 25)
+REPEAT = 10
 
 
+# --- MAC 연산 계층 ---
 def mac_operation(pattern, kernel):
     score = 0.0
     for row in range(len(pattern)):
@@ -39,7 +43,7 @@ def judge(score1, score2, label1, label2, epsilon=EPSILON):
     return label1 if outcome == 1 else label2
 
 
-def measure_avg_time_ms(func, repeat=10):
+def measure_avg_time_ms(func, repeat=REPEAT):
     start = time.perf_counter()
     for _ in range(repeat):
         func()
@@ -47,17 +51,7 @@ def measure_avg_time_ms(func, repeat=10):
     return elapsed_ms / repeat
 
 
-# 패턴 생성
-def generate_cross_pattern(n):
-    mid = n // 2
-    return [[1.0 if (row == mid or col == mid) else 0.0 for col in range(n)] for row in range(n)]
-
-
-def generate_x_pattern(n):
-    return [[1.0 if (row == col or row + col == n - 1) else 0.0 for col in range(n)] for row in range(n)]
-
-
-# --- 데이터 로딩 및 검증 ---
+# --- 라벨 정규화 ---
 STANDARD_LABELS = {"cross": "Cross", "+": "Cross", "x": "X"}
 
 
@@ -68,6 +62,17 @@ def normalize_label(raw_label):
     return STANDARD_LABELS[key]
 
 
+# --- 패턴 생성기 ---
+def generate_cross_pattern(n):
+    mid = n // 2
+    return [[1.0 if (row == mid or col == mid) else 0.0 for col in range(n)] for row in range(n)]
+
+
+def generate_x_pattern(n):
+    return [[1.0 if (row == col or row + col == n - 1) else 0.0 for col in range(n)] for row in range(n)]
+
+
+# --- 데이터 계층 ---
 def load_json_data(path):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -157,42 +162,7 @@ def evaluate_pattern_case(pattern_key, pattern_entry, filters_by_size):
     return result
 
 
-# --- 실행 환경 설정 ---
-DATA_JSON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
-SIZES = (3, 5, 13, 25)
-REPEAT = 10
-
-
-def read_grid(size, label):
-    while True:
-        print(f"{label} \n > ({size}줄 입력, 공백 구분 / 'cross' 또는 'x' 입력 시 자동 생성)")
-        first_line = input()
-        keyword = first_line.strip().lower()
-        if keyword == "cross":
-            return generate_cross_pattern(size)
-        if keyword == "x":
-            return generate_x_pattern(size)
-
-        lines = [first_line] + [input() for _ in range(size - 1)]
-        grid = []
-        invalid = False
-        for line in lines:
-            tokens = line.split()
-            if len(tokens) != size:
-                invalid = True
-                break
-            try:
-                grid.append([float(token) for token in tokens])
-            except ValueError:
-                invalid = True
-                break
-
-        if invalid:
-            print(f"입력 형식 오류: 각 줄에 {size}개의 숫자를 공백으로 구분해 입력하세요.")
-            continue
-        return grid
-
-
+# --- 성능 측정 조립 ---
 def pick_sample(size, filters_by_size, patterns):
     filter_set = filters_by_size.get(size) or {}
     sample_filter = filter_set.get("Cross") or generate_cross_pattern(size)
@@ -233,6 +203,48 @@ def measure_performance_comparison(filters_by_size, patterns, sizes=SIZES, repea
     return rows
 
 
+# --- 콘솔 입출력 ---
+def read_grid(size, label):
+    while True:
+        print(f"{label} \n > ({size}줄 입력, 공백 구분 / 'cross' 또는 'x' 입력 시 자동 생성)")
+        first_line = input()
+        keyword = first_line.strip().lower()
+        if keyword == "cross":
+            return generate_cross_pattern(size)
+        if keyword == "x":
+            return generate_x_pattern(size)
+
+        lines = [first_line] + [input() for _ in range(size - 1)]
+        grid = []
+        invalid = False
+        for line in lines:
+            tokens = line.split()
+            if len(tokens) != size:
+                invalid = True
+                break
+            try:
+                grid.append([float(token) for token in tokens])
+            except ValueError:
+                invalid = True
+                break
+
+        if invalid:
+            print(f"입력 형식 오류: 각 줄에 {size}개의 숫자를 공백으로 구분해 입력하세요.")
+            continue
+        return grid
+
+
+def print_case_result(result):
+    print(f"--- {result['case']} ---")
+    if result["scores"] is None:
+        print(f"FAIL: {result['reason']}")
+        return
+    pass_fail = "PASS" if result["passed"] else "FAIL"
+    print(f"Cross 점수: {result['scores']['Cross']}")
+    print(f"X 점수: {result['scores']['X']}")
+    print(f"판정: {result['verdict']} | expected: {result['expected']} | {pass_fail}")
+
+
 def run_mode1():
     print("\n---------------------------------------")
     print("  [1] 필터 입력")
@@ -266,17 +278,6 @@ def run_mode1():
         print(f"판정: 판정 불가 (|A-B| < {EPSILON})")
     else:
         print(f"판정: {verdict}")
-
-
-def print_case_result(result):
-    print(f"--- {result['case']} ---")
-    if result["scores"] is None:
-        print(f"FAIL: {result['reason']}")
-        return
-    pass_fail = "PASS" if result["passed"] else "FAIL"
-    print(f"Cross 점수: {result['scores']['Cross']}")
-    print(f"X 점수: {result['scores']['X']}")
-    print(f"판정: {result['verdict']} | expected: {result['expected']} | {pass_fail}")
 
 
 def run_mode2(path=None):
@@ -328,7 +329,7 @@ def run_mode2(path=None):
     print("---------------------------------------")
     total = len(results)
     passed = sum(1 for r in results if r["passed"])
-    failed = total- passed
+    failed = total - passed
     print(f"총 테스트: {total}개")
     print(f"통과: {passed}개")
     print(f"실패: {failed}개")
@@ -356,4 +357,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except EOFError:
+        print()
+        print("  입력이 종료되었습니다.")
+        sys.exit(0)
+    except KeyboardInterrupt:
+        print()
+        print("  중단되었습니다.")
+        sys.exit(130)
