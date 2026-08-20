@@ -9,6 +9,7 @@ from dataset import (
     load_json_data,
 )
 from mac import EPSILON, flatten, judge, mac_operation, mac_operation_flat, measure_avg_time_ms
+from pattern_generator import generate_cross_pattern, generate_x_pattern
 
 DATA_JSON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
 SIZES = (3, 5, 13, 25)
@@ -17,8 +18,15 @@ REPEAT = 10
 
 def read_grid(size, label):
     while True:
-        print(f"{label} \n > ({size}줄 입력, 공백 구분)")
-        lines = [input() for _ in range(size)]
+        print(f"{label} \n > ({size}줄 입력, 공백 구분 / 'cross' 또는 'x' 입력 시 자동 생성)")
+        first_line = input()
+        keyword = first_line.strip().lower()
+        if keyword == "cross":
+            return generate_cross_pattern(size)
+        if keyword == "x":
+            return generate_x_pattern(size)
+
+        lines = [first_line] + [input() for _ in range(size - 1)]
         grid = []
         invalid = False
         for line in lines:
@@ -40,7 +48,7 @@ def read_grid(size, label):
 
 def pick_sample(size, filters_by_size, patterns):
     filter_set = filters_by_size.get(size) or {}
-    sample_filter = list(filter_set.values())[0] if filter_set else [[1.0] * size for _ in range(size)]
+    sample_filter = filter_set.get("Cross") or generate_cross_pattern(size)
 
     sample_pattern = None
     for pattern_key, entry in patterns.items():
@@ -51,7 +59,7 @@ def pick_sample(size, filters_by_size, patterns):
         except (IndexError, ValueError):
             continue
     if sample_pattern is None:
-        sample_pattern = [[1.0] * size for _ in range(size)]
+        sample_pattern = generate_x_pattern(size)
 
     return sample_pattern, sample_filter
 
